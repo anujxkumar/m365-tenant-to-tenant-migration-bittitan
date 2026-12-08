@@ -11,6 +11,7 @@ Scripts:
 | Path | What it is |
 |---|---|
 | [`docs/app-registration-step-by-step.md`](docs/app-registration-step-by-step.md) | Source and destination app registrations for MigrationWiz (API-permission method), click by click |
+| [`docs/licensing-and-scope.md`](docs/licensing-and-scope.md) | Choosing BitTitan licences per workload; what to move by tool, by hand, or exclude |
 | [`docs/migrationwiz-projects.md`](docs/migrationwiz-projects.md) | Mailbox, archive and document projects: endpoints, advanced options, pre-stage and delta passes |
 | [`docs/user-communications.md`](docs/user-communications.md) | T-7, T-1 and Monday-morning emails plus a one-page "what to do after the move" guide |
 | [`scripts/Get-OneDriveUsageSummary.ps1`](scripts/Get-OneDriveUsageSummary.ps1) | Sizing table from the OneDrive usage export (binary GB, stale-account flags) |
