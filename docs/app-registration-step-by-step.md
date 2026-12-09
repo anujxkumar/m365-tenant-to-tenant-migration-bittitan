@@ -28,4 +28,4 @@ Do this **in both tenants**. Label everything `-Source` / `-Destination`.
 `full_access_as_app` reaches every mailbox. To scope it, use RBAC for Applications in Exchange Online (management scope + role assignment for the app's service principal) and test with `Test-ServicePrincipalAuthorization`.
 
 ### After the project
-Delete both app registrations (or at least their secrets). That's part of the handover checklist.
+Delete both app registrations (or at least their secrets). That's part of the close-out checklist in the README.
