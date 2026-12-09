@@ -3,23 +3,31 @@
 > **Use this when:** moving a small or mid-size organization (mail, OneDrive, SharePoint/Teams) from one M365 tenant to another, keeping the same email domain.
 > **Platforms:** Microsoft 365, Entra ID, BitTitan MigrationWiz  ·  **Effort:** ~1–2 h per user + fixed overhead  ·  **Risk:** Medium–High (domain cutover)
 
-Scripts:
-- [`scripts/Get-OneDriveUsageSummary.ps1`](scripts/Get-OneDriveUsageSummary.ps1): turns the OneDrive usage CSV into a sizing table
-- [`scripts/Find-DomainReferences.ps1`](scripts/Find-DomainReferences.ps1): lists every object still using the domain in the source tenant (cutover blocker check)
+## Contents
+- [Repository contents](#repository-contents)
+- [1. Overview & scope](#1-overview--scope)
+- [2. Review / discovery](#2-review--discovery)
+- [3. Planning](#3-planning)
+- [4. Deployment / configuration](#4-deployment--configuration)
+- [5. Validation & testing](#5-validation--testing)
+- [6. Rollback](#6-rollback)
+- [7. Findings & exceptions](#7-findings--exceptions)
+- [8. Lessons learned](#8-lessons-learned)
+- [9. Close-out](#9-close-out)
+- [References](#references)
 
 ## Repository contents
-| Path | What it is |
-|---|---|
-| [`docs/app-registration-step-by-step.md`](docs/app-registration-step-by-step.md) | Source and destination app registrations for MigrationWiz (API-permission method), click by click |
-| [`docs/licensing-and-scope.md`](docs/licensing-and-scope.md) | Choosing BitTitan licences per workload; what to move by tool, by hand, or exclude |
-| [`docs/migrationwiz-projects.md`](docs/migrationwiz-projects.md) | Mailbox, archive and document projects: endpoints, advanced options, pre-stage and delta passes |
-| [`docs/user-communications.md`](docs/user-communications.md) | T-7, T-1 and Monday-morning emails plus a one-page "what to do after the move" guide |
-| [`scripts/Get-OneDriveUsageSummary.ps1`](scripts/Get-OneDriveUsageSummary.ps1) | Sizing table from the OneDrive usage export (binary GB, stale-account flags) |
-| [`scripts/Find-DomainReferences.ps1`](scripts/Find-DomainReferences.ps1) | Everything in the source tenant still using the domain (cutover blocker check) |
-| [`scripts/New-DestinationUsers.ps1`](scripts/New-DestinationUsers.ps1) | Create and license destination users from a CSV (Microsoft Graph) |
-| [`scripts/Switch-SourceToOnMicrosoft.ps1`](scripts/Switch-SourceToOnMicrosoft.ps1) | Cutover: move UPNs/SMTP in the source to `@source.onmicrosoft.com` and write the old→new map for MigrationWiz |
-| [`templates/cutover-plan.md`](templates/cutover-plan.md) | Cutover runbook template |
-
+| Path | What it is | Used in |
+|---|---|---|
+| [`docs/app-registration-step-by-step.md`](docs/app-registration-step-by-step.md) | Source and destination app registrations for MigrationWiz (API-permission method), click by click | [3. Planning](#3-planning) |
+| [`docs/licensing-and-scope.md`](docs/licensing-and-scope.md) | Choosing BitTitan licences per workload; what to move by tool, by hand, or exclude | [3. Planning](#3-planning) |
+| [`docs/migrationwiz-projects.md`](docs/migrationwiz-projects.md) | Mailbox, archive and document projects: endpoints, advanced options, pre-stage and delta passes | [4. Phase 2](#phase-2--migrationwiz-projects) |
+| [`docs/user-communications.md`](docs/user-communications.md) | T-7, T-1 and Monday-morning emails plus a one-page "what to do after the move" guide | [4. Phase 4](#phase-4--post-cutover) |
+| [`scripts/Get-OneDriveUsageSummary.ps1`](scripts/Get-OneDriveUsageSummary.ps1) | Sizing table from the OneDrive usage export (binary GB, stale-account flags) | [2. Review](#2-review--discovery) |
+| [`scripts/Find-DomainReferences.ps1`](scripts/Find-DomainReferences.ps1) | Everything in the source tenant still using the domain (cutover blocker check) | [2. Review](#2-review--discovery), [Phase 3](#phase-3--cutover) |
+| [`scripts/New-DestinationUsers.ps1`](scripts/New-DestinationUsers.ps1) | Create and license destination users from a CSV (Microsoft Graph) | [Phase 1](#phase-1--destination-prep) |
+| [`scripts/Switch-SourceToOnMicrosoft.ps1`](scripts/Switch-SourceToOnMicrosoft.ps1) | Cutover: move UPNs/SMTP in the source to `@source.onmicrosoft.com` and write the old→new map for MigrationWiz | [Phase 3](#phase-3--cutover) |
+| [`templates/cutover-plan.md`](templates/cutover-plan.md) | Cutover runbook template | [Phase 4](#phase-4--post-cutover) |
 
 ---
 
@@ -44,6 +52,23 @@ Scripts:
 | Shared mailboxes, DLs, M365 groups, contacts | `Get-EXORecipient` by type |
 | Everything using the domain | [`Find-DomainReferences.ps1`](scripts/Find-DomainReferences.ps1) |
 
+Commands (source tenant):
+```powershell
+Connect-ExchangeOnline -UserPrincipalName admin@source.onmicrosoft.com
+
+# Mailbox sizes and item counts
+Get-EXOMailbox -ResultSize Unlimited | Get-EXOMailboxStatistics |
+  Select-Object DisplayName, ItemCount, TotalItemSize |
+  Export-Csv .\mailbox-sizes.csv -NoTypeInformation
+
+# OneDrive sizing from the admin-center usage export (binary GB, stale-account flags)
+.\scripts\Get-OneDriveUsageSummary.ps1 -Path .\OneDriveUsageAccountDetail.csv -StaleDays 90 -OutCsv .\onedrive-sizing.csv
+
+# Everything still using the domain (re-run at T-2 and before cutover)
+Connect-MgGraph -Scopes 'User.Read.All','Group.Read.All'
+.\scripts\Find-DomainReferences.ps1 -Domain contoso.com | Export-Csv .\domain-refs.csv -NoTypeInformation
+```
+
 ### Questions for the client
 1. Is **Teams chat history** required, or only files? (This changes the license type, see Planning.)
 2. Any stale accounts to exclude? (Check `Last Activity Date` and `Is Deleted` in the usage export.)
@@ -64,6 +89,8 @@ Scripts:
 
 Worked example (sanitized): 11 users + 5 Teams-connected sites (~200 GB). The files-only option cost roughly 2/3 of the Tenant Migration Bundle option. Recommend the bundle **only if chat history matters to the business**.
 
+Full licence and scope decision guide: [`docs/licensing-and-scope.md`](docs/licensing-and-scope.md).
+
 ### Authentication: API-permission method (both tenants)
 One app registration **per tenant**:
 1. Entra → App registrations → New (single-tenant), named `MigrationWiz-Source` / `MigrationWiz-Destination`.
@@ -74,6 +101,10 @@ One app registration **per tenant**:
    - **Grant admin consent** (the status must show green "Granted").
 4. Certificates & secrets → new secret. Copy the **Value** (not the Secret ID) and set an expiry longer than the project.
 5. Record the Client ID, Tenant ID and Secret Value for each tenant, and store them in the vault.
+
+Click-by-click version: [`docs/app-registration-step-by-step.md`](docs/app-registration-step-by-step.md).
+
+> **Check BitTitan's current article before you create the apps.** Microsoft retired the Exchange ApplicationImpersonation role, and BitTitan changed the required permissions again in 2026 (MFA/PKCE support, `Exchange.ManageAsApp`, optional scoping instead of `full_access_as_app`). The permissions above are what this project used; the BitTitan links in [References](#references) are the source of truth.
 
 ### Timeline
 | T-minus | Activity |
@@ -100,10 +131,17 @@ One app registration **per tenant**:
 
 ### Phase 1 — Destination prep
 1. Create users (`@dest.onmicrosoft.com`), assign licenses, and create shared mailboxes, groups and Teams.
+   ```powershell
+   Connect-MgGraph -Scopes 'User.ReadWrite.All','Organization.Read.All'
+   # dry run first, then drop -WhatIf; initial passwords go to .\initial-passwords.csv
+   .\scripts\New-DestinationUsers.ps1 -Csv .\users.csv -TenantDomain dest.onmicrosoft.com -WhatIf
+   ```
 2. Pre-create SharePoint/Teams sites with matching structure.
 
 ### Phase 2 — MigrationWiz projects
-1. **Mailbox project**: source endpoint = source Client ID / Tenant ID / Secret; destination endpoint = destination values. Advanced options: **Use Impersonation to Authenticate** on both sides.
+Endpoints, advanced options and pass settings for each project: [`docs/migrationwiz-projects.md`](docs/migrationwiz-projects.md).
+
+1. **Mailbox project**: source endpoint = source Client ID / Tenant ID / Secret; destination endpoint = destination values. Advanced options: set the ones BitTitan's API-permissions article lists for Microsoft 365 endpoints (the app registration replaces the retired impersonation role).
 2. **Archive project** if archives exist.
 3. **Document/Collaboration project** for OneDrive/SharePoint/Teams, per licensing choice.
 4. Add items via CSV with source → destination address mapping.
@@ -112,7 +150,14 @@ One app registration **per tenant**:
 ### Phase 3 — Cutover
 1. Final check: `Find-DomainReferences.ps1` returns **zero** objects in the source.
 2. Source: switch all UPNs, primary SMTP, aliases, groups and contacts to `@source.onmicrosoft.com`, then **remove the domain**.
-3. **MigrationWiz:** update the source addresses to `@source.onmicrosoft.com` ← easy to miss.
+   ```powershell
+   Connect-ExchangeOnline; Connect-MgGraph -Scopes 'User.ReadWrite.All'
+   .\scripts\Switch-SourceToOnMicrosoft.ps1 -Domain contoso.com -OnMicrosoft source.onmicrosoft.com -WhatIf
+   # review, run without -WhatIf; it writes .\address-map.csv (old -> new) for step 3
+   .\scripts\Find-DomainReferences.ps1 -Domain contoso.com   # must return nothing
+   ```
+   Then Microsoft 365 admin center → Settings → Domains → the domain → **Remove**.
+3. **MigrationWiz:** update the source addresses to `@source.onmicrosoft.com` using `address-map.csv` (bulk edit / re-import) ← easy to miss.
 4. Destination: add the domain, publish the `MS=msXXXXXXXX` TXT value at the public DNS host, then **Verify**.
 5. Destination: set the domain as primary UPN/SMTP for users and groups.
 6. DNS: MX, Autodiscover CNAME, SPF, **new DKIM CNAMEs** (tenant-specific), then enable DKIM in Defender. Confirm DMARC.
@@ -120,6 +165,9 @@ One app registration **per tenant**:
 
 ### Phase 4 — Post-cutover
 Outlook profiles, mobile mail, OneDrive sync client re-sign-in, Teams sign-in; restore TTLs.
+
+- User emails (T-7, T-1, Monday morning) and the one-page after-move guide: [`docs/user-communications.md`](docs/user-communications.md)
+- Hour-by-hour cutover runbook to copy per project: [`templates/cutover-plan.md`](templates/cutover-plan.md)
 
 ---
 
@@ -159,8 +207,32 @@ Outlook profiles, mobile mail, OneDrive sync client re-sign-in, Teams sign-in; r
 3. Update MigrationWiz source addresses after the domain moves.
 4. DKIM is tenant-specific. Plan new CNAMEs, don't copy the old ones.
 
-## 9. Handover checklist
-- [ ] Migration statistics report exported
+## 9. Close-out
+- [ ] Migration statistics report exported from MigrationWiz
 - [ ] DNS records documented (before/after)
-- [ ] App registrations + secrets **deleted** in both tenants after the project
-- [ ] Source licenses removed; retirement date agreed
+- [ ] App registrations and client secrets **deleted** in both tenants
+- [ ] Source licences removed; tenant retirement date agreed
+
+---
+
+## References
+**BitTitan Help Center**
+- [Exchange Online (Microsoft 365) to Exchange Online (Microsoft 365) migration guide](https://help.bittitan.com/hc/en-us/articles/6488570876955)
+- [M365 mailbox and archive migrations: performing migration using only API permissions](https://help.bittitan.com/hc/en-us/articles/27481872521115)
+- [M365 mailbox and archive migrations: scoping option for API permissions](https://help.bittitan.com/hc/en-us/articles/27712633347099)
+- [Requirements and changes for Microsoft 365 migrations under the new MFA enforcement](https://help.bittitan.com/hc/en-us/articles/41176471607579)
+- [Authentication methods for Microsoft 365 migrations](https://help.bittitan.com/hc/en-us/articles/360034124813)
+- [Microsoft 365 mailbox migration FAQ](https://help.bittitan.com/hc/en-us/articles/360044916654)
+
+**Microsoft Learn**
+- [Add a domain to Microsoft 365](https://learn.microsoft.com/microsoft-365/admin/setup/add-domain)
+- [Remove a domain](https://learn.microsoft.com/microsoft-365/admin/get-help-with-domains/remove-a-domain)
+- [Add DNS records at any DNS hosting provider](https://learn.microsoft.com/microsoft-365/admin/get-help-with-domains/create-dns-records-at-any-dns-hosting-provider)
+- [Set up SPF](https://learn.microsoft.com/defender-office-365/email-authentication-spf-configure) · [DKIM](https://learn.microsoft.com/defender-office-365/email-authentication-dkim-configure) · [DMARC](https://learn.microsoft.com/defender-office-365/email-authentication-dmarc-configure)
+- [Connect to Exchange Online PowerShell](https://learn.microsoft.com/powershell/exchange/connect-to-exchange-online-powershell)
+- [Get-EXOMailboxStatistics](https://learn.microsoft.com/powershell/module/exchangepowershell/get-exomailboxstatistics)
+- [OneDrive usage report](https://learn.microsoft.com/microsoft-365/admin/activity-reports/onedrive-for-business-usage-ww)
+- [Message trace in the Exchange admin center](https://learn.microsoft.com/exchange/monitoring/trace-an-email-message/message-trace-modern-eac)
+- [Register an application in Microsoft Entra ID](https://learn.microsoft.com/entra/identity-platform/quickstart-register-app)
+- [Connect-MgGraph](https://learn.microsoft.com/powershell/module/microsoft.graph.authentication/connect-mggraph) · [Create user (Graph API)](https://learn.microsoft.com/graph/api/user-post-users)
+- [Cross-tenant mailbox migration (Microsoft's native alternative)](https://learn.microsoft.com/microsoft-365/migration/cross-tenant-mailbox-migration)
