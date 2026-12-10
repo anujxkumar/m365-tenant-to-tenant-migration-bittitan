@@ -2,6 +2,19 @@
 
 > **Use this when:** moving a small or mid-size organization (mail, OneDrive, SharePoint/Teams) from one M365 tenant to another, keeping the same email domain.
 > **Platforms:** Microsoft 365, Entra ID, BitTitan MigrationWiz  ·  **Effort:** ~1–2 h per user + fixed overhead  ·  **Risk:** Medium–High (domain cutover)
+>
+> **Try it:** [Interactive simulation: Tenant-to-tenant mailbox migration](https://anujxkumar.github.io/sim.html), practise the console steps in a safe, modelled environment.
+
+**At a glance**
+
+```mermaid
+flowchart LR
+  S["Source tenant"] -- "MigrationWiz<br/>pre-stage" --> T["Target tenant"]
+  T --> D["Delta sync"]
+  D --> C["Cutover:<br/>move domain, MX"]
+  C --> F["Final delta"]
+  F --> U["Users on<br/>new tenant"]
+```
 
 ## Contents
 - [Repository contents](#repository-contents)
