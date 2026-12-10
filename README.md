@@ -5,6 +5,13 @@
 >
 > **Try it:** [Interactive simulation: Tenant-to-tenant mailbox migration](https://anujxkumar.github.io/sim.html), practise the console steps in a safe, modelled environment.
 
+> [!NOTE]
+> **In plain words:** This moves a whole company's email, OneDrive files and SharePoint or Teams sites from one Microsoft 365 setup to another, while everyone keeps the same email address. Most data is copied in the background beforehand, so the actual switch happens over a weekend.
+>
+> **Who it helps:** Companies that have been bought, sold, split or merged.  
+> **What you end up with:** Everyone signing in to the new tenant with the same address, data and permissions copied, and the old tenant ready to retire.  
+> **Real-world size:** About 1–2 hours per user, plus fixed setup time.
+
 **At a glance**
 
 ```mermaid
