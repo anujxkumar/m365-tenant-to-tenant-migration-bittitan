@@ -23,6 +23,12 @@ flowchart LR
   F --> U["Users on<br/>new tenant"]
 ```
 
+## See it in action
+
+[![Microsoft 365 tenant-to-tenant mailbox migration simulation](https://anujxkumar.github.io/assets/shot-t2t-admin-center.jpg)](https://anujxkumar.github.io/sim.html)
+
+*Microsoft 365 tenant-to-tenant mailbox migration simulation. The simulation uses a fictional company (Contoso) and runs in your browser. [Try it yourself](https://anujxkumar.github.io/sim.html) (free, no sign-up).*
+
 ## Contents
 - [Repository contents](#repository-contents)
 - [1. Overview & scope](#1-overview--scope)
@@ -234,6 +240,15 @@ Outlook profiles, mobile mail, OneDrive sync client re-sign-in, Teams sign-in; r
 - [ ] Source licences removed; tenant retirement date agreed
 
 ---
+
+## Symptoms and error messages this guide helps with
+
+If you searched for one of these, you're in the right place:
+
+- **Microsoft 365 tenant-to-tenant mailbox migration with BitTitan MigrationWiz**: Full project runbook.
+- **Can't add the domain to the new tenant because it's still used in the old tenant**: Domain must be removed from the source tenant first (cutover order).
+- **MigrationWiz credential or permission errors on source or destination**: App permissions and admin consent.
+- **Users' email addresses must keep working after a tenant migration**: Domain move and MX cutover timing.
 
 ## References
 **BitTitan Help Center**
